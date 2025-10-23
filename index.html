@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fractal Explorer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      font-family: "Roboto", sans-serif;
+      background-color: #121212;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header {
+      width: 100%;
+      background-color: #1e1e1e;
+      padding: 16px;
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: bold;
+      letter-spacing: 1px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+    main {
+      display: flex;
+      flex-direction: row;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 24px;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    canvas {
+      border-radius: 16px;
+      box-shadow: 0 0 20px rgba(255,255,255,0.1);
+      background: #000;
+      width: 600px;
+      height: 600px;
+    }
+    .panel {
+      display: flex;
+      flex-direction: column;
+      background-color: #1e1e1e;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.4);
+      min-width: 260px;
+    }
+    label, select, input {
+      margin-top: 10px;
+      color: #fff;
+      font-size: 1rem;
+    }
+    select, input[type=range], input[type=color] {
+      width: 100%;
+      margin-top: 4px;
+      background-color: #2c2c2c;
+      border: none;
+      border-radius: 8px;
+      padding: 6px;
+      color: #fff;
+    }
+    button {
+      margin-top: 20px;
+      padding: 10px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 10px;
+      background-color: #3f51b5;
+      color: white;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+    button:hover {
+      background-color: #5c6bc0;
+    }
+    footer {
+      text-align: center;
+      padding: 16px;
+      color: #aaa;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>🌿 Fractal Explorer</header>
+  <main>
+    <div class="panel">
+      <label>Тип фрактала:</label>
+      <select id="fractalType">
+        <option value="tree">Дерево Пифагора</option>
+        <option value="mandelbrot">Множество Мандельброта</option>
+        <option value="koch">Снежинка Коха</option>
+      </select>
+
+      <label>Глубина / Итерации:</label>
+      <input type="range" id="depth" min="1" max="10" value="5">
+
+      <label>Размер:</label>
+      <input type="range" id="size" min="100" max="500" value="300">
+
+      <label>Цветовая схема:</label>
+      <input type="color" id="color" value="#00ffcc">
+
+      <button id="generate">Сгенерировать</button>
+    </div>
+
+    <canvas id="canvas" width="600" height="600"></canvas>
+  </main>
+
+  <footer>© 2025 Fractal Explorer · Создано с ❤️ и JavaScript</footer>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const fractalType = document.getElementById("fractalType");
+    const depthInput = document.getElementById("depth");
+    const sizeInput = document.getElementById("size");
+    const colorInput = document.getElementById("color");
+    const generateBtn = document.getElementById("generate");
+
+    function drawFractal() {
+      const type = fractalType.value;
+      const depth = +depthInput.value;
+      const size = +sizeInput.value;
+      const color = colorInput.value;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = color;
+
+      if (type === "tree") drawTree(canvas.width / 2, canvas.height, -90, depth, size / 10);
+      else if (type === "mandelbrot") drawMandelbrot(depth, color);
+      else if (type === "koch") drawKochSnowflake(size, depth);
+    }
+
+    function drawTree(x, y, angle, depth, length) {
+      if (depth === 0) return;
+      const x2 = x + Math.cos(angle * Math.PI / 180) * length;
+      const y2 = y + Math.sin(angle * Math.PI / 180) * length;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      drawTree(x2, y2, angle - 20, depth - 1, length * 0.7);
+      drawTree(x2, y2, angle + 20, depth - 1, length * 0.7);
+    }
+
+    function drawMandelbrot(maxIter, baseColor) {
+      const w = canvas.width, h = canvas.height;
+      const aspect = w / h;
+      const zoom = 1.5;
+
+      // Центр множества Мандельброта
+      const xMin = -2.5 * zoom;
+      const xMax = 1.0 * zoom;
+      const yRange = (xMax - xMin) / aspect;
+      const yMin = -yRange / 2;
+      const yMax = yRange / 2;
+
+      const img = ctx.createImageData(w, h);
+      const [rBase, gBase, bBase] = hexToRgb(baseColor);
+
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          let x0 = xMin + (xMax - xMin) * (px / w);
+          let y0 = yMin + (yMax - yMin) * (py / h);
+          let x = 0, y = 0, iteration = 0;
+          while (x * x + y * y <= 4 && iteration < maxIter * 20) {
+            const xTemp = x * x - y * y + x0;
+            y = 2 * x * y + y0;
+            x = xTemp;
+            iteration++;
+          }
+
+          const ratio = iteration / (maxIter * 20);
+          const index = (py * w + px) * 4;
+
+          // Гладкая цветовая интерполяция
+          const r = Math.floor(rBase * Math.sqrt(ratio));
+          const g = Math.floor(gBase * ratio);
+          const b = Math.floor(bBase * Math.pow(ratio, 1.2));
+
+          img.data[index] = r;
+          img.data[index + 1] = g;
+          img.data[index + 2] = b;
+          img.data[index + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    function drawKochSnowflake(size, depth) {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2 + size / 3;
+      const points = [];
+
+      for (let i = 0; i < 3; i++) {
+        const angle = (i * 120 - 90) * Math.PI / 180;
+        points.push({
+          x: cx + size * Math.cos(angle),
+          y: cy + size * Math.sin(angle)
+        });
+      }
+
+      function koch(p1, p2, depth) {
+        if (depth === 0) {
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+          return;
+        }
+
+        const dx = (p2.x - p1.x) / 3;
+        const dy = (p2.y - p1.y) / 3;
+
+        const a = { x: p1.x + dx, y: p1.y + dy };
+        const b = { x: p1.x + 2 * dx, y: p1.y + 2 * dy };
+        const angle = Math.PI / 3;
+        const cx = a.x + Math.cos(angle) * dx - Math.sin(angle) * dy;
+        const cy = a.y + Math.sin(angle) * dx + Math.cos(angle) * dy;
+        const c = { x: cx, y: cy };
+
+        koch(p1, a, depth - 1);
+        koch(a, c, depth - 1);
+        koch(c, b, depth - 1);
+        koch(b, p2, depth - 1);
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const next = (i + 1) % 3;
+        koch(points[i], points[next], depth);
+      }
+    }
+
+    function hexToRgb(hex) {
+      const bigint = parseInt(hex.slice(1), 16);
+      return [(bigint >> 16) & 255, (bigint >> 8) & 255, bigint & 255];
+    }
+
+    generateBtn.addEventListener("click", drawFractal);
+    drawFractal();
+  </script>
+</body>
+</html>
